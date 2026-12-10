@@ -1,0 +1,29 @@
+# ROMs, savestates and build output
+*.iso
+*.cso
+*.chd
+*.pbp
+*.ppst
+*.lrst
+roms/
+build/
+__pycache__/
+.show-your-work/
+
+# Private: research notes, the Japanese script, drafting and emulator tooling
+reference/
+tools/emu/
+src/text/*
+!src/text/script-en.json
+
+# Release patches are published as GitHub releases
+dist/
+*.xdelta
+.llms/FINDINGS.md
+.llms/GOTCHAS.md
+.llms/HANDOVER.md
+.llms/ROADMAP.md
+
+# redrawn game art and rebuilt videos are made from your own disc, never published
+src/gfx/*.png
+*.SFD
