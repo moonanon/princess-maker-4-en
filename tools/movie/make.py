@@ -3,84 +3,88 @@
     /usr/bin/python3 -I tools/movie/make.py op|ad|ed      # build/data/X.SFD -> build/movie/X.SFD
 
 The frames come from the movie's own module (op.py, ad.py, ed.py: `frames(video)`). They are encoded with the same
-frame types and put back byte for byte into the container (psmf.py), so audio, timing and indexes do not move.
+key frames and put back byte for byte into the container (psmf.py), so audio, timing and indexes do not move.
 Needs ffmpeg, Pillow, numpy and OpenCV.
 """
 
 import importlib
+import itertools
 import site
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.append(site.getusersitepackages())  # numpy and OpenCV (-I leaves them out)
+import numpy as np  # noqa: E402
 import psmf  # noqa: E402
 import video  # noqa: E402
 
 W, H, FPS = 480, 272, 30000 / 1001
-LATE = 6000  # how many bytes behind its original place a frame may end, inside a group of pictures
-GOP_LATE = 2000  # the same for the last frame of a group: some originals are 37 bytes and cannot be matched
-PASSES = 30
+LATE = 6000  # bytes a frame may end after the original's end, inside a group of pictures
+
+# The headers follow the originals', for the PSP's decoder: HRD parameters with their buffering and picture timing SEI
+# messages, no weighted prediction, full range with no colour description.
+X264 = ('ref=1:bframes=0:weightp=0:keyint=infinite:scenecut=0:aud=1:repeat-headers=1:nal-hrd=vbr:pic-struct=1:'
+        'vbv-maxrate=2000:vbv-bufsize=2000:sar=1/1:overscan=show:videoformat=undef')
 
 
-def zones(qp: list) -> str:
-    out, start = [], 0
-    for i in range(1, len(qp) + 1):
-        if i == len(qp) or qp[i] != qp[start]:
-            out.append(f'{start},{i - 1},q={qp[start]}')
-            start = i
-    return '/'.join(out)
-
-
-def encode(raw: Path, qp: list, keys: list) -> list:
-    """Access units. Constant-QP mode, as zones do not reach key frames in x264's default one; it holds every QP
-    between those of I and B frames, so pbratio opens the range up to 51 (there are no B frames)."""
-    params = f'qp=21:pbratio=32:ref=1:bframes=0:keyint=infinite:scenecut=0:aud=1:repeat-headers=1:zones={zones(qp)}'
-    es = subprocess.run(
-        ['ffmpeg', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', '30000/1001',
-         '-i', str(raw), '-vf', 'scale=out_range=full,format=yuvj420p', '-c:v', 'libx264', '-preset', 'medium',
-         '-profile:v', 'main', '-level', '2.1', '-forced-idr', '1', '-force_key_frames',
-         ','.join(f'{(k - 0.5) / FPS:.4f}' for k in keys[1:]), '-x264-params', params, '-f', 'h264', '-'],
-        check=True, capture_output=True).stdout
-    return [strip(u) for u in psmf.units(es)]
-
-
-def strip(unit: bytes) -> bytes:
-    """Without x264's SEI messages, every start code four bytes long."""
+def nals(unit: bytes) -> list:
     at, p = [], unit.find(b'\0\0\1')
     while p >= 0:
         at.append(p - 1 if p and unit[p - 1] == 0 else p)
         p = unit.find(b'\0\0\1', p + 3)
-    parts = [unit[a:b] for a, b in zip(at, at[1:] + [len(unit)])]
-    parts = [p if p.startswith(b'\0\0\0') else b'\0' + p for p in parts]
-    return b''.join(p for p in parts if p[4] & 31 != 6)
+    return [unit[a:b] for a, b in zip(at, at[1:] + [len(unit)])]
 
 
-def pad(stream: bytearray, size: int) -> None:
-    """Grow to size with a filler NAL, or trailing zeros where there is no room for one."""
-    spare = size - len(stream)
-    stream += b'\0\0\1\x0c' + b'\xff' * (spare - 5) + b'\x80' if spare >= 5 else bytes(spare)
+def encode(frames, crf: int, odd: int) -> list:
+    """Access units of one group of pictures at one quality. Neighbouring groups need different idr_pic_ids: an odd one
+    is encoded after a throwaway key frame."""
+    data = (frames[0].tobytes() if odd else b'') + frames.tobytes()
+    es = subprocess.run(
+        ['nice', 'ffmpeg', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r',
+         '30000/1001', '-i', '-', '-fps_mode', 'passthrough', '-vf', 'scale=out_range=full,format=yuvj420p', '-c:v',
+         'libx264', '-preset', 'medium', '-crf', str(crf), '-profile:v', 'main', '-level', '2.1', '-forced-idr', '1',
+         '-force_key_frames', f'0,{0.5 / FPS:.4f}' if odd else '0', '-threads', '1', '-x264-params', X264, '-f',
+         'h264', '-'], input=data, check=True, capture_output=True).stdout
+    out = []
+    for u in psmf.units(es):  # without x264's version message (SEI type 5); the timing messages stay
+        parts = [(p, p[p.index(1) + 1:]) for p in nals(u)]  # start codes as x264 writes them, as in the originals
+        out.append(b''.join(p for p, body in parts if not (body[0] & 31 == 6 and body[1] == 5)))
+    return out[1:] if odd else out
 
 
-def place(new: list, old: list, keys: set):
-    """(stream, frames to shrink). Each frame starts where the original did, or right after a predecessor that ran
-    over; it may end up to LATE bytes late (GOP_LATE where a group of pictures ends), but the stream ends where it did."""
-    out, over, run, end = bytearray(), [], [], 0
-    for i, (n, o) in enumerate(zip(new, old)):
-        start, end = end, end + len(o)  # the original's place
-        if len(out) < start:
-            pad(out, start)
-        run = run + [i] if len(out) > start else [i]
+def place(new: list, old: list):
+    """A group's stream, or None. A frame starts where the original did, earlier where the frames after it need the room,
+    or right after one that ran over; the group ends exactly where it did. Gaps are zero bytes: the originals have no
+    filler data units."""
+    ends = list(itertools.accumulate(map(len, old)))
+    starts, room = [], ends[-1]
+    for n, o, end in zip(reversed(new), reversed(old), reversed(ends)):
+        room = min(end - len(o), room - len(n))
+        starts.append(room)
+    out = bytearray()
+    for n, start, end in zip(new, reversed(starts), ends):
+        out += bytes(max(0, start - len(out)))
         out += n
-        late = 0 if i + 1 == len(old) else GOP_LATE if i + 1 in keys else LATE
-        if len(out) - end > late:
-            over += run
-            del out[end:]  # keeps the walk going; this pass is thrown away
-    if not over:
-        pad(out, end)
-    return bytes(out), sorted(set(over))
+        if len(out) - end > LATE:
+            return None
+    return bytes(out) + bytes(ends[-1] - len(out)) if len(out) <= ends[-1] else None
+
+
+def group(job) -> tuple:
+    frames, old, odd = job
+    for crf in range(19, 52):
+        new = encode(frames, crf, odd)
+        if len(new) != len(old):
+            raise SystemExit(f'{len(new)} frames encoded, {len(old)} wanted')
+        if 5 not in psmf.nal_types(new[0]):
+            raise SystemExit('a group does not start with a key frame')
+        if (stream := place(new, old)) is not None:
+            return crf, stream
+    raise SystemExit(f'a group of {len(old)} frames does not fit')
 
 
 def main():
@@ -98,24 +102,12 @@ def main():
         for image in importlib.import_module(name).frames(frames):
             f.write(image.tobytes())
     print('frames drawn', flush=True)
-    qp, before = [21] * len(old), 0
-    for turn in range(PASSES):
-        new = encode(raw, qp, keys)
-        if len(new) != len(old):
-            raise SystemExit(f'{len(new)} frames encoded, {len(old)} wanted')
-        stream, over = place(new, old, set(keys))
-        print(f'pass {turn + 1}: {len(over)} frames to shrink {over[:4]}, mean QP {sum(qp) / len(qp):.1f}', flush=True)
-        if not over:
-            break
-        stuck = turn and len(over) > 0.9 * before  # then the small frames of a late run must shrink as well
-        before = len(over)
-        if turn > 5:  # shrinking one frame swells the next: take the frames after it along
-            over = sorted({j for i in over for j in range(i, min(i + 30, len(old)))})
-        for i in over:
-            if stuck or len(new[i]) > 0.8 * len(old[i]):
-                qp[i] = min(51, qp[i] + (2 if turn < 8 else 4))
-    else:
-        raise SystemExit('does not fit')
+    done = np.memmap(raw, np.uint8, 'r').reshape(-1, H, W, 3)
+    jobs = [(done[a:b], old[a:b], k % 2) for k, (a, b) in enumerate(zip(keys, keys[1:] + [len(old)]))]
+    with ThreadPoolExecutor(6) as pool:
+        groups = list(pool.map(group, jobs))
+    print(f'{len(groups)} groups, quality (CRF) {sorted(q for q, _ in groups)}')
+    stream = b''.join(g for _, g in groups)
     out.write_bytes(psmf.replace(data, stream))
     raw.unlink()
     print(out)
