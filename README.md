@@ -110,6 +110,8 @@ Claude also helped with the reverse engineering: the patch code, the redrawn let
 
 - The character-introduction video (it plays when the title screen is left alone) still shows its small job cards in
   Japanese.
+- The subtitled videos have been re-encoded to suit a real PSP's video decoder, but that has not been tested on a
+  console yet.
 
 ## What is where
 
