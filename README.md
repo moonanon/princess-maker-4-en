@@ -3,19 +3,29 @@
 An English translation of *Princess Maker 4 Portable* (プリンセスメーカー4 ポータブル), the 2006 PSP version of the fourth
 game in the Princess Maker series.
 
+This repository holds the translation's source: the English script, the patch code, the lettering for the redrawn
+pictures and the tools that build an English disc from **your own copy** of the game. It does not contain the game, and
+no patch file is released.
+
+The script is translated from the Japanese and localized rather than rendered word for word, in the same house style as
+my [*Faery Tales Come True*](https://github.com/moonanon/princess-maker-3-en) and
+[*Legend of Another World*](https://github.com/moonanon/princess-maker-another-world-en) patches: natural dialogue, a voice
+for each character and short menu words, keeping the meaning, the jokes and the tone. Your daughter calls you Daddy when
+she is small and Father once she is older.
+
+A few lines about the girls, mostly in the vacation and swimsuit scenes, are milder than in the Japanese.
+
+**The whole game is fully playable in English.** Issue reports are welcome, whether it's a bug or a line that reads
+awkwardly. I tend to keep refining things, so there may be further releases, but the patch is perfectly playable as it
+is.
+
+# About the Game
+
 *Princess Maker 4* leans further into story than the games before it. Your daughter's friends grow up beside her and have
 troubles of their own, the townspeople gossip about current events, and the demon race may not simply be the "evil" race. 
 There is a lot more talking, which may or may not be up your alley. It's also a controversial title as the original PM4 
 was steadily being developed and showcased. Needless to say that when this game came out with its different artstyle, setting,
 and showcasing a totally unfamiliar daughter, it was a massive rugpull. Still, it's a decent entry.
-
-This repository holds the translation's source: the English script, the patch code, the lettering for the redrawn
-pictures and the tools that build an English disc from **your own copy** of the game. It does not contain the game, and
-no patch file is released.
-
-**The whole game is fully playable in English.** Issue reports are welcome, whether it's a bug or a line that reads
-awkwardly. I tend to keep refining things, so there may be further releases, but the patch is perfectly playable as it
-is.
 
 ## Screenshots
 
@@ -91,17 +101,7 @@ python3 tools/build.py                # build/princess-maker-4-en.iso
 
 Videos you skip stay in Japanese. Play the result in PPSSPP or on a PSP that runs disc images.
 
-## The translation
-
-The script is translated from the Japanese and localized rather than rendered word for word, in the same house style as
-my [*Faery Tales Come True*](https://github.com/moonanon/princess-maker-3-en) and
-[*Legend of Another World*](https://github.com/moonanon/princess-maker-another-world-en) patches: natural dialogue, a voice
-for each character and short menu words, keeping the meaning, the jokes and the tone. Your daughter calls you Daddy when
-she is small and Father once she is older.
-
-A few lines about the girls, mostly in the vacation and swimsuit scenes, are milder than in the Japanese.
-
-### AI disclosure
+## AI disclosure
 
 AI was used to make this translation. Local LLMs translated every line from the Japanese with corrections by a human editor. 
 Claude also helped with the reverse engineering: the patch code, the redrawn lettering, the build tools, and additional tooling.
