@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tools' / d) for d in ('rom', 'text', 'exe', 'gfx')]
 import boxes  # noqa: E402
+import checks  # noqa: E402
 import cvm  # noqa: E402
 import dump_script  # noqa: E402
 import g2  # noqa: E402
@@ -205,8 +206,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--text', type=Path, default=ROOT / 'src/text/script-en.json')
     ap.add_argument('--out', type=Path, default=ROOT / 'build/princess-maker-4-en.iso')
+    ap.add_argument('--accept', metavar='REASON', help='write the current problems to src/text/known-problems.json (a baseline only)')
     a = ap.parse_args()
     texts = json.loads(a.text.read_text('utf-8'))
+    report = checks.Report()
+    for name, english in texts.items():
+        for key, text in english.items():
+            if isinstance(text, str):
+                checks.line(report, f'{name}:{key}', '', text)
     shutil.copyfile(ROOT / 'roms/base.iso', a.out)
     with open(a.out, 'r+b') as f:
         code(f, texts.get('BOOT.BIN', {}))
@@ -215,7 +222,11 @@ def main():
             if name == 'BOOT.BIN':
                 continue
             data = cvm.read(w, name)
+            before = len(misfits)
             data = table(data, english) if name.endswith('.TXT') else insert(data, english)
+            for m in misfits[before:]:
+                key, _, why = m.partition(': ')
+                report.fail('fit', f'{name}:{key}', why)
             write(f, w, name, data)
         pictures(f, w)
         movies(f, w)
@@ -226,9 +237,14 @@ def main():
     if not any((ROOT / 'build/movie').glob('*.SFD')):
         print('videos left in Japanese: make them first with tools/movie/make.py')
     if misfits:
-        report = a.out.with_suffix('.misfits.txt')
-        report.write_text('\n'.join(misfits) + '\n', 'utf-8')
-        print(f'{len(misfits)} lines do not fit: {report}')
+        listing = a.out.with_suffix('.misfits.txt')
+        listing.write_text('\n'.join(misfits) + '\n', 'utf-8')
+        print(f'{len(misfits)} lines do not fit: {listing}')
+    if a.accept:
+        report.accept(a.accept)
+    if not report.finish():
+        a.out.unlink(missing_ok=True)
+        raise SystemExit('build stopped: fix the problems above or list them with a reason in src/text/known-problems.json')
 
 
 if __name__ == '__main__':

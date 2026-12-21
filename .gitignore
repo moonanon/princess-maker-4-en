@@ -15,8 +15,9 @@ reference/
 tools/emu/
 src/text/*
 !src/text/script-en.json
+!src/text/known-problems.json
 
-# Release patches are published as GitHub releases
+# Local build output; nothing is released as a patch
 dist/
 *.xdelta
 
