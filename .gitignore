@@ -10,9 +10,8 @@ build/
 __pycache__/
 .show-your-work/
 
-# Private: research notes, the Japanese script, drafting and emulator tooling
+# Local only
 reference/
-tools/emu/
 src/text/*
 !src/text/script-en.json
 !src/text/known-problems.json
@@ -24,3 +23,51 @@ dist/
 # redrawn game art and rebuilt videos are made from your own disc, never published
 src/gfx/*.png
 *.SFD
+
+# Tools: only what is listed here is part of the repo
+tools/*
+!tools/README.md
+!tools/build.py
+!tools/exe
+!tools/gfx
+!tools/movie
+!tools/rom
+!tools/text
+tools/exe/*
+!tools/exe/menuwidth.py
+!tools/exe/patch_eboot.py
+tools/gfx/*
+!tools/gfx/.gitkeep
+!tools/gfx/boxes.py
+!tools/gfx/entry.py
+!tools/gfx/redraw.py
+!tools/gfx/relabel.py
+!tools/gfx/schedule.py
+!tools/gfx/screens.py
+!tools/gfx/sheet.py
+!tools/gfx/spd.py
+tools/movie/*
+!tools/movie/ad.py
+!tools/movie/captions.py
+!tools/movie/clean.py
+!tools/movie/ed.py
+!tools/movie/make.py
+!tools/movie/op.py
+!tools/movie/preview.py
+!tools/movie/psmf.py
+!tools/movie/video.py
+tools/rom/*
+!tools/rom/cvm.py
+!tools/rom/iso.py
+tools/text/*
+!tools/text/.gitkeep
+!tools/text/checks.py
+!tools/text/dump_script.py
+!tools/text/endings.py
+!tools/text/g2.py
+!tools/text/import_text.py
+!tools/text/pgf.py
+!tools/text/system_en.py
+!tools/text/transcript.py
+!tools/text/widths.json
+!tools/text/wrap.py

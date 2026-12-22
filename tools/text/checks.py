@@ -8,16 +8,21 @@
 An allowed problem that no longer happens is reported, so the list shrinks. `build.py --accept REASON` writes the current
 failures and counts into the file: for a baseline, never to get past a new fault.
 
-The collector, the allowlist, the source and style gates. The
+The collector, the allowlist, the source, glyph, markers and style gates. The
 build's own width checks report here instead of printing."""
 import collections
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 KNOWN = REPO / 'src/text/known-problems.json'
 BUILD = REPO / 'build'
+DRAWN = set(json.loads((Path(__file__).parent / 'widths.json').read_text('utf-8'))) | {'\n'}  # letters with a known width
+KEYBOARD = {chr(0xFEE0 + c) for c in range(0x21, 0x7F)} | set('　’')      # name entry types full-width letters; the font has them all
+CODES = re.compile(r'%[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z%]')         # printf codes: a wrong one reads a random number or stops the game
+EFFECT = re.compile(r'[+-]\d+')                              # what an item does: "Fatigue -5"
 JP = re.compile(r'[ぁ-ゖァ-ヺ一-鿿々ｦ-ﾟ]')
 
 
@@ -37,14 +42,14 @@ class Report:
 
     def accept(self, reason):
         old = self.known['allowed']
-        self.known = {'allowed': {k: old.get(k, f'{reason}: {why}') for k, why in sorted(self.found.items())},
+        self.known = {'allowed': {k: old[k] if old.get(k, '').endswith(f': {why}') else f'{reason}: {why}' for k, why in sorted(self.found.items())},
                       'counts': self.counts}
         KNOWN.write_text(json.dumps(self.known, ensure_ascii=False, indent=1) + '\n')
 
     def finish(self, stop=True):
         """Print the result; True if the build may go on."""
         allowed, was = self.known['allowed'], self.known['counts']
-        new = {k: why for k, why in self.found.items() if k not in allowed}
+        new = {k: why for k, why in self.found.items() if not allowed.get(k, '').endswith(f': {why}')}
         BUILD.mkdir(exist_ok=True)
         (BUILD / 'line-notes.txt').write_text(''.join(f'{k}\t{why}\n' for k, why in self.notes.items()))
         (BUILD / 'problems.txt').write_text(''.join(f'{k}: {why}\n' for k, why in self.found.items()))
@@ -57,7 +62,7 @@ class Report:
         if gone and stop:
             print(f'  {len(gone)} listed problems are fixed, take them out of {KNOWN.name}: ' + ', '.join(gone[:8])
                   + (' ...' if len(gone) > 8 else ''))
-        over = [f'{what}: {n}, was {was[what]}' for what, n in self.counts.items() if n > was.get(what, n)]
+        over = [f'{what}: {n}, was {was.get(what, 0)}' for what, n in self.counts.items() if n > was.get(what, 0)]
         if not new and not over:
             return True
         print(f'{len(new) + len(over)} NEW PROBLEMS' + ('' if stop else ' (a test build: not stopped)'))
@@ -85,11 +90,33 @@ def style(jp, en):
     return bad
 
 
-def line(report, key, jp, en):
-    """Gates on one line of English against its Japanese."""
+def markers(jp, en):
+    """What the English lost or added of the game's own codes."""
+    bad = []
+    old, new = ([code[-1] for code in CODES.findall(text) if code != '%%'] for text in (jp, en))  # %2d and %d read the same number
+    if old != new:
+        bad.append(f'codes {new}, the Japanese has {old}')
+    if '%' in jp + en and '%' in CODES.sub('', en):
+        bad.append('a lone %: write %% where the string has codes')
+    if (old := EFFECT.findall(numbers(jp))) != (new := EFFECT.findall(numbers(en))):
+        bad.append(f'effect numbers {new}, the Japanese has {old}')
+    return bad
+
+
+def numbers(text):
+    """A text with ASCII digits and signs."""
+    return unicodedata.normalize('NFKC', text).replace('−', '-')
+
+
+def line(report, key, jp, en, font=frozenset()):
+    """Gates on one line of English against its Japanese. font: the characters the Japanese game prints."""
     if not en.strip():                     # a label blanked on purpose
         return
     if JP.search(en):
         report.fail('source', key, 'Japanese in the English')
+    if odd := sorted(set(en) - DRAWN - KEYBOARD - font):
+        report.fail('glyph', key, f'the game never draws {"".join(odd)!r}')
+    if faults := markers(jp, en):
+        report.fail('markers', key, '; '.join(faults))
     if faults := style(jp, en):
         report.fail('style', key, '; '.join(faults))

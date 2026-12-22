@@ -19,4 +19,3 @@ Scripts run by hand with `python3 -I` (stdlib only, plus Pillow for graphics). T
 ## gfx/: graphics
 - `spd.py`: SPD images to PNG and back.
 
-Port tools from the sibling repos in `..` when needed rather than writing them again.

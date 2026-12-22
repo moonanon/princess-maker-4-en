@@ -133,7 +133,7 @@ def insert(data: bytes, english: dict) -> bytes:
         if text is not None:
             if ins[1] not in g2.STRINGS:
                 raise SystemExit(f'{ins[0]:x} is not a string')
-            ins[2] = text.encode('cp932')
+            ins[2] = text.encode('cp932', 'replace')  # the glyph gate stops the build on a letter that is replaced
     if todo:
         raise SystemExit(f'no string at {sorted(todo)[:5]}')
     script.code = code
@@ -148,7 +148,7 @@ def table(data: bytes, english: dict) -> bytes:
         if not 0 < i < len(lines) - (lines[-1] == ''):
             raise SystemExit(f'no line {i}')
         lines[i] = text.replace('\n', '\\n')
-    return '\r\n'.join(lines).encode('cp932')
+    return '\r\n'.join(lines).encode('cp932', 'replace')
 
 
 def strings(data: bytes, english: dict) -> bytes:
@@ -161,11 +161,20 @@ def strings(data: bytes, english: dict) -> bytes:
         while room < len(data) and data[room] == 0:
             room += 1
         room -= at + 1  # keep one terminator
-        new = text.encode('cp932')
+        new = text.encode('cp932', 'replace')
         if len(new) > room:
             raise SystemExit(f'BOOT.BIN {key}: {len(new)} bytes, room for {room}')
         out[at:at + room + 1] = new.ljust(room + 1, b'\0')
     return bytes(out)
+
+
+def original(data: bytes, name: str, keys) -> dict:
+    """{key: Japanese} of a text file's strings, keyed as in script-en.json."""
+    if name == 'BOOT.BIN':
+        return {k: data[int(k, 16):data.index(0, int(k, 16))].decode('cp932', 'replace') for k in keys}
+    if name.endswith('.TXT'):
+        return {str(i): text for i, text in enumerate(data.decode('cp932').split('\r\n'))}
+    return {f'{off:x}': arg.decode('cp932', 'replace') for off, op, arg in g2.Script(data).code if op in g2.STRINGS}
 
 
 def code(f, english: dict) -> None:
@@ -210,10 +219,18 @@ def main():
     a = ap.parse_args()
     texts = json.loads(a.text.read_text('utf-8'))
     report = checks.Report()
+    with open(ROOT / 'roms/base.iso', 'rb') as f:
+        _, extent, size = iso.find(f, 'PSP_GAME/SYSDIR/BOOT.BIN')
+        f.seek(extent * SECTOR)
+        boot, w = f.read(size), cvm.inner(f)
+        japanese = {name: original(boot if name == 'BOOT.BIN' else cvm.read(w, name), name, english) for name, english in texts.items()}
+    font = {c for strings in japanese.values() for text in strings.values() for c in text}
     for name, english in texts.items():
         for key, text in english.items():
-            if isinstance(text, str):
-                checks.line(report, f'{name}:{key}', '', text)
+            if (jp := japanese[name].get(key)) is None:
+                report.fail('fit', f'{name}:{key}', 'the game has no string there')
+            else:
+                checks.line(report, f'{name}:{key}', jp, text, font)
     shutil.copyfile(ROOT / 'roms/base.iso', a.out)
     with open(a.out, 'r+b') as f:
         code(f, texts.get('BOOT.BIN', {}))

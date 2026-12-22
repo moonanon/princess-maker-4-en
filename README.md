@@ -54,6 +54,8 @@ and showcasing a totally unfamiliar daughter, it was a massive rugpull. Still, i
 
 ## How to play (Spoilers!)
 
+**Cross confirms and Circle cancels**, the other way round from the Japanese game.
+
 **The loop.** Each month you fill in her **Schedule** with lessons, jobs, rest or a vacation. Lessons cost money and raise
 her stats; jobs earn money, and pay better the longer she sticks with them. More lessons and jobs open up as she meets
 people around town, so send her out.

@@ -14,7 +14,8 @@ CARDS = ['Housework', 'Babysitting', 'Farm', 'Church', 'Diner', 'Maid', 'Woodcut
 PLATES = {'HAR03': 'Tournament', 'HAR04': 'Dance Contest', 'HAR05': 'Art Festival', 'HAR06': 'Awards'}
 AWARDS = dict(zip([f'HAR{n:02}' for n in range(7, 14)], ['Champion', 'Runner-up', 'Technique Prize',
                   'Artistry Prize', 'Gold Prize', 'Silver Prize', 'Bronze Prize']))
-HELP = [(71, 'Confirm/Next'), (96, 'Cancel/Back'), (122, 'Skip Text'), (148, 'Hide Window'), (183, 'Select')]
+# Circle's row, then Cross's: the patch swaps the two buttons (tools/exe/patch_eboot.py).
+HELP = [(71, 'Cancel/Back'), (96, 'Confirm/Next'), (122, 'Skip Text'), (148, 'Hide Window'), (183, 'Select')]
 
 
 def centred(im, s, st, centre, px, width, **kw):
