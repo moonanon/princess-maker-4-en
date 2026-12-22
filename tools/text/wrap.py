@@ -25,11 +25,11 @@ def wrap(text: str, kind: str, used: int = 0) -> str:
     limit = BOX[kind][0]
     out = []
     for line in text.split('\n'):
-        now = ''
+        now = None  # not '': a space that opens the text, after a printed name, is kept
         for word in line.split(' '):
-            trial = f'{now} {word}' if now else word
+            trial = word if now is None else f'{now} {word}'
             if (now or used) and width(trial) + used > limit:
-                out.append(now)
+                out.append(now or '')
                 now, used = word, 0
             else:
                 now = trial

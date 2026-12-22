@@ -62,6 +62,23 @@ def pages(script: g2.Script) -> dict:
     return out
 
 
+def leads(script: g2.Script) -> set:
+    """Code offsets of the dialogue strings right after which the game prints a name or number in the same page."""
+    page, last, out = pages(script), None, set()
+    names = {o for o, _ in script.labels}
+    for off, op, arg in script.code:
+        if op in (END, JMP) or off in names:
+            last = None
+        elif op == TEXT:
+            last = off if off in page else None
+        elif op == CALL and arg == 0x100A and last is not None:
+            out.add(last)
+            last = None
+        elif op == CALL and arg in (0x1002, 0x1020, 0x1040, 0x1105, 0x2100):
+            last = None
+    return out
+
+
 def fresh(script: g2.Script) -> set:
     """Offsets of the dialogue strings that start a new line by themselves: call 1104 waits, then breaks the line."""
     out, broke = set(), False

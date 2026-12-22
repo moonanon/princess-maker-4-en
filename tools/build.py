@@ -69,6 +69,22 @@ def spaced(script: g2.Script, english: dict) -> dict:
             if not out[last[number]][-1].isspace() and not out[at][:1].isspace():
                 out[last[number]] += ' '
         last[number] = at
+    for off in dump_script.leads(script):
+        if out.get(f'{off:x}', ' ')[-1] not in ' \n("\'-':
+            out[f'{off:x}'] += ' '
+    return out
+
+
+def glued(script: g2.Script) -> dict:
+    """{how many strings come before it: text} of the finished dialogue that touches a printed name or number without a space."""
+    out, order = {}, [off for off, op, _ in script.code if op in g2.STRINGS]
+    text = {off: arg.decode('cp932', 'replace') for off, op, arg in script.code if op in g2.STRINGS}
+    letter = lambda c: c.isascii() and c.isalnum()
+    after, before = dump_script.pages(script), dump_script.leads(script)
+    for i, off in enumerate(order):
+        t = text[off]
+        if (off in after and after[off][2] and letter(t[:1]) and t.split()[0] != 'G') or (off in before and letter(t[-1:])):
+            out[i] = t
     return out
 
 
@@ -240,7 +256,13 @@ def main():
                 continue
             data = cvm.read(w, name)
             before = len(misfits)
-            data = table(data, english) if name.endswith('.TXT') else insert(data, english)
+            if name.endswith('.TXT'):
+                data = table(data, english)
+            else:
+                keys = [f'{off:x}' for off, op, _ in g2.Script(data).code if op in g2.STRINGS]
+                data = insert(data, english)
+                for i, text in glued(g2.Script(data)).items():
+                    report.fail('join', f'{name}:{keys[i]}', f'no space beside a printed name: {text!r}')
             for m in misfits[before:]:
                 key, _, why = m.partition(': ')
                 report.fail('fit', f'{name}:{key}', why)
