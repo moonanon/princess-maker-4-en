@@ -4,8 +4,8 @@ An English translation of *Princess Maker 4 Portable* (プリンセスメーカ�
 game in the Princess Maker series.
 
 This repository holds the translation's source: the English script, the patch code, the lettering for the redrawn
-pictures and the tools that build an English disc from **your own copy** of the game. It does not contain the game, and
-no patch file is released.
+pictures and the tools that build an English disc from **your own copy** of the game. It does not contain the game. BPS patches are available in
+[releases](https://github.com/moonanon/princess-maker-4-en/releases). You can also build it yourself from the source (needed for movie subtitles).
 
 The script is translated from the Japanese and localized rather than rendered word for word, in the same house style as
 my [*Faery Tales Come True*](https://github.com/moonanon/princess-maker-3-en) and
@@ -73,6 +73,18 @@ you want is up to you.
 
 **Endings.** There are 37. [ENDINGS.md](ENDINGS.md) lists them all and how to reach them. **It is full of spoilers.**
 
+## Applying the patch
+
+You'll need your own dump of the game (ULJM-05169, an `.iso` of 806,748,160 bytes, md5 `7ecd0f2039eccea7e3ec4c0f23d15f86`) and a BPS patcher like [Flips](https://github.com/Alcaro/Flips). Grab the
+`.bps` file from the [latest release](https://github.com/moonanon/princess-maker-4-en/releases/latest), open it in Flips, pick your
+dump, and it'll save a patched copy that's ready to play. If Flips says the patch isn't intended for your file, you've got a
+different version of the game or a bad dump.
+
+**The patch doesn't include the translated movies**, so the opening, the character introduction and the ending credits will
+be in Japanese. The English versions are re-encoded from the game's own video, and I'd rather not distribute that. If you
+want them, you'll have to build the disc yourself by following the steps under [Building](#building), which include making
+the three movies.
+
 ## Requirements
 
 - Python 3.10 or later and the packages in [`requirements.txt`](requirements.txt): `pip install -r requirements.txt`
@@ -80,7 +92,7 @@ you want is up to you.
 
 ## Building
 
-There is no ready-made patch: the redrawn pictures and subtitled videos are made from your own copy of the game.
+You only need this for the movie subtitles. Otherwise the [patch](#applying-the-patch) is easier.
 
 You need:
 
