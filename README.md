@@ -117,8 +117,9 @@ Videos you skip stay in Japanese. Play the result in PPSSPP or on a PSP that run
 
 ## AI disclosure
 
-AI was used to make this translation. Local LLMs translated every line from the Japanese with corrections by a human editor. 
-Claude also helped with the reverse engineering: the patch code, the redrawn lettering, the build tools, and additional tooling.
+AI was used to make this translation. It translated the script from the Japanese, with direction and corrections by a human
+editor. It also helped with the reverse engineering: the patch code, the redrawn lettering, the build tools, and additional
+tooling.
 
 ## Known issues
 
