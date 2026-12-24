@@ -29,6 +29,7 @@ import spd  # noqa: E402
 import wrap  # noqa: E402
 from iso import SECTOR  # noqa: E402
 
+TITLE = 'Princess Maker 4 Portable'  # the name the console shows
 misfits = []  # lines too long for their box or page; listed after the build (none in a release)
 SPILL = {'ROOM.G2': 'TEST.G2'}  # file: the unused file after it whose sectors it may take
 
@@ -205,6 +206,32 @@ def code(f, english: dict) -> None:
     f.write(struct.pack('<I', len(data)) + struct.pack('>I', len(data)))
 
 
+def param_sfo(data: bytes, title: str) -> bytes:
+    """PARAM.SFO with its TITLE entry (UTF-8, room fixed by the entry's max length) set to title."""
+    out = bytearray(data)
+    keys, values, count = struct.unpack_from('<III', data, 8)
+    for k in range(count):
+        at = 20 + 16 * k
+        name, _, _, room, offset = struct.unpack_from('<HHIII', data, at)
+        if data[keys + name:data.index(0, keys + name)] == b'TITLE':
+            raw = title.encode('utf-8') + b'\0'
+            if len(raw) > room:
+                raise SystemExit(f'PSP title too long: {title!r}')
+            struct.pack_into('<I', out, at + 4, len(raw))
+            out[values + offset:values + offset + room] = raw.ljust(room, b'\0')
+            return bytes(out)
+    raise SystemExit('PARAM.SFO has no TITLE')
+
+
+def console_title(f) -> None:
+    """The game's name in the PSP's own menu."""
+    _, extent, size = iso.find(f, 'PSP_GAME/PARAM.SFO')
+    f.seek(extent * SECTOR)
+    data = param_sfo(f.read(size), TITLE)
+    f.seek(extent * SECTOR)
+    f.write(data)
+
+
 def pictures(f, w) -> None:
     """Pack every src/gfx/NAME.png (paletted, same size and palette as the original) into NAME.SPD."""
     from PIL import Image
@@ -250,6 +277,7 @@ def main():
     shutil.copyfile(ROOT / 'roms/base.iso', a.out)
     with open(a.out, 'r+b') as f:
         code(f, texts.get('BOOT.BIN', {}))
+        console_title(f)
         w = cvm.inner(f)
         for name, english in texts.items():
             if name == 'BOOT.BIN':
