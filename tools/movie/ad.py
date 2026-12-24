@@ -1,5 +1,5 @@
-"""The character intro: seven sliding captions (role and voice actor), tracked, erased and written in English, and
-subtitles for the song."""
+"""The character intro: seven sliding captions (role and voice actor), tracked, erased and written in English, the job
+cards' titles (cards.py), and subtitles for the song."""
 
 from pathlib import Path
 
@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import cards
 import clean
 
 FPS = 30000 / 1001
@@ -162,9 +163,9 @@ def draw(image: np.ndarray, n: int, made: list) -> np.ndarray:
 
 
 def frames(video):
-    made, words = lines(video), [sung(*s[2:]) for s in SONG]
+    made, plates, words = lines(video), cards.cards(video), [sung(*s[2:]) for s in SONG]
     for n, image in enumerate(video):
-        yield song(draw(image, n, made), n / FPS, words)
+        yield song(cards.draw(draw(image, n, made), n, plates), n / FPS, words)
 
 
 def preview(video, times):
@@ -172,5 +173,5 @@ def preview(video, times):
     for line in made:
         print(f'{line.text.width}px line tracked in {len(line.at)} frames, '
               f'{min(line.at, default=0) / FPS:.1f}-{max(line.at, default=0) / FPS:.1f}s')
-    words = [sung(*s[2:]) for s in SONG]
-    return [song(draw(video[round(t * FPS)], round(t * FPS), made), t, words) for t in times]
+    plates, words = cards.cards(video), [sung(*s[2:]) for s in SONG]
+    return [song(cards.draw(draw(video[round(t * FPS)], round(t * FPS), made), round(t * FPS), plates), t, words) for t in times]

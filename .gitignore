@@ -47,6 +47,7 @@ tools/gfx/*
 !tools/gfx/sheet.py
 !tools/gfx/spd.py
 tools/movie/*
+!tools/movie/*.py
 !tools/movie/ad.py
 !tools/movie/captions.py
 !tools/movie/clean.py
