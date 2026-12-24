@@ -10,7 +10,7 @@ pictures and the tools that build an English disc from **your own copy** of the 
 The script is translated from the Japanese and localized rather than rendered word for word, in the same house style as
 my [*Faery Tales Come True*](https://github.com/moonanon/princess-maker-3-en) and
 [*Legend of Another World*](https://github.com/moonanon/princess-maker-another-world-en) patches: natural dialogue, a voice
-for each character and short menu words, keeping the meaning, the jokes and the tone. Your daughter calls you Daddy when
+for each character and short menu words, keeping the meaning, the jokes and the tone. Your daughter calls you Papa when
 she is small and Father once she is older.
 
 A few lines about the girls, mostly in the vacation and swimsuit scenes, are milder than in the Japanese.
